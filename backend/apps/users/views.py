@@ -40,7 +40,7 @@ class CurrentUserView(generics.RetrieveUpdateAPIView):
 class CurrentUserUpdateSerializer(UserSummarySerializer):
     class Meta(UserSummarySerializer.Meta):
         fields = ('first_name', 'last_name', 'email', 'phone', 'position')
-        read_only_fields = fields
+        read_only_fields = ()
 
 
 class ChangePasswordView(APIView):
