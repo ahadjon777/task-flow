@@ -36,3 +36,6 @@ Bu manzil serverning haqiqiy LAN IP manzili bilan almashtiriladi. Har bir deskto
 
 ## Eslatma
 Installer ishlab chiqish kompyuterida yig‘iladi. Har bir xodim kompyuteriga alohida backend yoki ma’lumotlar bazasi o‘rnatilmaydi.
+
+
+Desktop icon is maintained as `icons/taskflow.svg`. The Windows CI workflow generates the platform icon files with `npx tauri icon src-tauri/icons/taskflow.svg` before building the installers.
