@@ -69,6 +69,7 @@ python manage.py test apps.users apps.tasks
 
 - POST /api/tasks/{id}/attachments/ — topshiriqqa fayl biriktirish (PDF, Office, rasm, TXT, CSV; 20 MB gacha).
 - GET /api/tasks/{id}/attachments/ — topshiriq fayllari ro‘yxati.
+- GET /api/tasks/{id}/attachments/{attachment_id}/download/ — faylni autentifikatsiya orqali yuklab olish.
 - POST /api/tasks/{id}/deadline-requests/ — ijrochi muddatni uzaytirishni so‘raydi.
 - GET /api/tasks/{id}/deadline-requests/ — muddat so‘rovlari tarixi.
 - POST /api/tasks/{id}/review-deadline/ — topshiriq beruvchi so‘rovni tasdiqlaydi yoki rad etadi. Tasdiqlangandagina muddat yangilanadi.
