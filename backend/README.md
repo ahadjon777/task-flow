@@ -33,3 +33,23 @@ API tekshiruv manzili: http://127.0.0.1:8000/api/health/
 Django admin: http://127.0.0.1:8000/admin/
 
 > Hozirgi bosqichda foydalanuvchi modeli va backend konfiguratsiyasi tayyorlanmoqda. Biznes modullari keyingi bosqichlarda qo'shiladi.
+
+## API manzillari
+
+| Method | Endpoint | Vazifasi |
+|---|---|---|
+| POST | `/api/auth/token/` | Login, access va refresh JWT olish |
+| POST | `/api/auth/token/refresh/` | Access tokenni yangilash |
+| GET/PATCH | `/api/auth/me/` | Joriy foydalanuvchi profili |
+| POST | `/api/auth/change-password/` | Parolni almashtirish |
+| GET/POST | `/api/users/` | Foydalanuvchilar ro'yxati / yaratish (yaratish faqat admin) |
+| GET/PUT/PATCH/DELETE | `/api/users/{id}/` | Foydalanuvchini ko'rish / boshqarish (o'zgartirish faqat admin) |
+| GET | `/api/health/` | API holatini tekshirish |
+
+Rahbar va rahbar yordamchisi foydalanuvchilar ro'yxatida o'zidan pastdagi bo'ysunuvchilar zanjirini ko'radi. Oddiy xodim faqat o'zini ko'radi. Administrator barcha foydalanuvchilarni boshqaradi.
+
+## Testlar
+
+```powershell
+python manage.py test apps.users
+```
