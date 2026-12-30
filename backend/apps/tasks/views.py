@@ -160,12 +160,16 @@ class TaskViewSet(viewsets.ModelViewSet):
                     ).first()
                     if parent_assignment:
                         parent_old_status = parent_assignment.status
-                        parent_assignment.status = TaskAssignee.Status.SUBMITTED
-                        parent_assignment.progress = 100
-                        parent_assignment.submitted_at = timezone.now()
-                        parent_assignment.save(update_fields=(
-                            'status', 'progress', 'submitted_at'
-                        ))
+                        pending_siblings = task.parent_task.subtasks.filter(
+                            creator=task.creator
+                        ).exclude(status=Task.Status.APPROVED).exists()
+                        if not pending_siblings:
+                            parent_assignment.status = TaskAssignee.Status.SUBMITTED
+                            parent_assignment.progress = 100
+                            parent_assignment.submitted_at = timezone.now()
+                            parent_assignment.save(update_fields=(
+                                'status', 'progress', 'submitted_at'
+                            ))
                         all_submitted = not task.parent_task.assignees.exclude(
                             status__in=(TaskAssignee.Status.SUBMITTED, TaskAssignee.Status.APPROVED)
                         ).exists()
@@ -177,8 +181,12 @@ class TaskViewSet(viewsets.ModelViewSet):
                             task=task.parent_task, assignee=parent_assignment,
                             actor=user, event='delegated_task_approved',
                             from_status=parent_old_status,
-                            to_status=TaskAssignee.Status.SUBMITTED,
-                            comment='Quyi topshiriq tekshirilib tasdiqlandi.'
+                            to_status=parent_assignment.status,
+                            comment=(
+                                'Barcha quyi topshiriqlar tasdiqlandi.'
+                                if not pending_siblings
+                                else 'Quyi topshiriq tasdiqlandi, boshqa quyi topshiriqlar kutilmoqda.'
+                            )
                         )
 
             TaskHistory.objects.create(
