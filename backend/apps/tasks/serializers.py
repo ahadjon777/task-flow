@@ -54,7 +54,7 @@ class TaskCreateSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Task
-        fields = ('id', 'title', 'description', 'priority', 'starts_at', 'due_at', 'assignee_ids')
+        fields = ('id', 'title', 'description', 'priority', 'starts_at', 'due_at', 'parent_task_id', 'assignee_ids')
         read_only_fields = ('id',)
 
     def validate(self, attrs):
@@ -88,7 +88,7 @@ class TaskCreateSerializer(serializers.ModelSerializer):
         users = validated_data.pop('_assignees')
         validated_data.pop('assignee_ids')
         creator = self.context['request'].user
-        task = Task.objects.create(creator=creator, **validated_data)
+        task = Task.objects.create(creator=creator, parent_task=parent_task, **validated_data)
         assignments = [
             TaskAssignee(task=task, user=user, assigned_by=creator)
             for user in users
@@ -109,3 +109,14 @@ class TaskActionSerializer(serializers.Serializer):
 class TaskProgressSerializer(serializers.Serializer):
     progress = serializers.IntegerField(min_value=1, max_value=99)
     comment = serializers.CharField(required=False, allow_blank=True, max_length=5000)
+
+
+
+class TaskReviewSerializer(serializers.Serializer):
+    decision = serializers.ChoiceField(choices=('approved', 'returned'))
+    comment = serializers.CharField(required=False, allow_blank=True, max_length=5000)
+
+    def validate(self, attrs):
+        if attrs['decision'] == 'returned' and not attrs.get('comment', '').strip():
+            raise serializers.ValidationError({'comment': 'Qaytarish sababini yozish shart.'})
+        return attrs
