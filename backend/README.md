@@ -41,7 +41,8 @@ Django admin: http://127.0.0.1:8000/admin/
 | POST | `/api/auth/token/` | Login, access va refresh JWT olish |
 | POST | `/api/auth/token/refresh/` | Access tokenni yangilash |
 | GET/PATCH | `/api/auth/me/` | Joriy foydalanuvchi profili |
-| POST | `/api/auth/change-password/` | Parolni almashtirish |
+| POST | `/api/auth/change-password/` | Foydalanuvchi o‘z parolini almashtiradi |
+| POST | `/api/users/{id}/set-password/` | Administrator foydalanuvchi parolini tiklaydi |
 | GET/POST | `/api/users/` | Foydalanuvchilar ro'yxati / yaratish (yaratish faqat admin) |
 | GET/PUT/PATCH/DELETE | `/api/users/{id}/` | Foydalanuvchini ko'rish / boshqarish (o'zgartirish faqat admin) |
 | GET | `/api/health/` | API holatini tekshirish |
