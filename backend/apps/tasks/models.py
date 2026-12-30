@@ -95,3 +95,49 @@ class TaskHistory(models.Model):
 
     def __str__(self):
         return f'{self.task_id}: {self.event}'
+
+
+class TaskAttachment(models.Model):
+    task = models.ForeignKey(Task, on_delete=models.CASCADE, related_name='attachments')
+    uploaded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+                                    related_name='task_attachments')
+    file = models.FileField(upload_to='task_attachments/%Y/%m/')
+    original_name = models.CharField(max_length=255)
+    file_size = models.PositiveBigIntegerField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ('created_at',)
+        verbose_name = 'Topshiriq fayli'
+        verbose_name_plural = 'Topshiriq fayllari'
+
+    def __str__(self):
+        return self.original_name
+
+
+class DeadlineExtensionRequest(models.Model):
+    class Status(models.TextChoices):
+        PENDING = 'pending', 'Kutilmoqda'
+        APPROVED = 'approved', 'Tasdiqlangan'
+        REJECTED = 'rejected', 'Rad etilgan'
+
+    task = models.ForeignKey(Task, on_delete=models.CASCADE, related_name='deadline_requests')
+    requested_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+                                     related_name='deadline_requests_created')
+    current_due_at = models.DateTimeField()
+    requested_due_at = models.DateTimeField()
+    reason = models.TextField()
+    status = models.CharField(max_length=16, choices=Status.choices, default=Status.PENDING)
+    reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+                                    null=True, blank=True, related_name='deadline_requests_reviewed')
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    review_comment = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ('-created_at',)
+        verbose_name = 'Muddatni uzaytirish so‘rovi'
+        verbose_name_plural = 'Muddatni uzaytirish so‘rovlari'
+
+    def __str__(self):
+        return f'{self.task_id}: {self.status}'
