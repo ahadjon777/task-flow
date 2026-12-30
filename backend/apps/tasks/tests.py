@@ -88,3 +88,74 @@ class TaskApiTests(APITestCase):
         response = self.client.get('/api/tasks/')
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(len(response.data), 0)
+
+
+    def test_assistant_reviews_delegated_task_then_leader_reviews_parent(self):
+        self.client.force_authenticate(self.leader)
+        parent_response = self.client.post(
+            '/api/tasks/', self.create_payload([self.assistant.id]), format='json'
+        )
+        parent_id = parent_response.data['id']
+
+        child_payload = self.create_payload([self.employee.id])
+        child_payload['parent_task_id'] = parent_id
+        self.client.force_authenticate(self.assistant)
+        child_response = self.client.post('/api/tasks/', child_payload, format='json')
+        self.assertEqual(child_response.status_code, status.HTTP_201_CREATED)
+        child_id = child_response.data['id']
+
+        self.client.force_authenticate(self.employee)
+        self.client.post(f'/api/tasks/{child_id}/accept/', {}, format='json')
+        self.client.post(f'/api/tasks/{child_id}/start/', {}, format='json')
+        submitted = self.client.post(
+            f'/api/tasks/{child_id}/submit/', {'comment': 'Bajarildi'}, format='json'
+        )
+        self.assertEqual(submitted.status_code, status.HTTP_200_OK)
+        self.assertEqual(submitted.data['status'], Task.Status.AWAITING_REVIEW)
+
+        self.client.force_authenticate(self.assistant)
+        reviewed = self.client.post(
+            f'/api/tasks/{child_id}/review/',
+            {'decision': 'approved', 'comment': 'Tekshirildi'}, format='json'
+        )
+        self.assertEqual(reviewed.status_code, status.HTTP_200_OK)
+        parent = Task.objects.get(pk=parent_id)
+        self.assertEqual(parent.status, Task.Status.AWAITING_REVIEW)
+        parent_assignment = parent.assignees.get(user=self.assistant)
+        self.assertEqual(parent_assignment.status, TaskAssignee.Status.SUBMITTED)
+
+        self.client.force_authenticate(self.leader)
+        final = self.client.post(
+            f'/api/tasks/{parent_id}/review/',
+            {'decision': 'approved', 'comment': 'Yakuniy tasdiq'}, format='json'
+        )
+        self.assertEqual(final.status_code, status.HTTP_200_OK)
+        self.assertEqual(final.data['status'], Task.Status.APPROVED)
+
+    def test_review_return_requires_reason_and_only_creator_can_review(self):
+        self.client.force_authenticate(self.leader)
+        created = self.client.post('/api/tasks/', self.create_payload(), format='json')
+        task_id = created.data['id']
+        self.client.force_authenticate(self.assistant)
+        self.client.post(f'/api/tasks/{task_id}/accept/', {}, format='json')
+        self.client.post(f'/api/tasks/{task_id}/start/', {}, format='json')
+        self.client.post(f'/api/tasks/{task_id}/submit/', {}, format='json')
+
+        forbidden = self.client.post(
+            f'/api/tasks/{task_id}/review/',
+            {'decision': 'approved'}, format='json'
+        )
+        self.assertEqual(forbidden.status_code, status.HTTP_403_FORBIDDEN)
+
+        self.client.force_authenticate(self.leader)
+        missing_reason = self.client.post(
+            f'/api/tasks/{task_id}/review/',
+            {'decision': 'returned'}, format='json'
+        )
+        self.assertEqual(missing_reason.status_code, status.HTTP_400_BAD_REQUEST)
+        returned = self.client.post(
+            f'/api/tasks/{task_id}/review/',
+            {'decision': 'returned', 'comment': 'Hisobotni to‘ldiring'}, format='json'
+        )
+        self.assertEqual(returned.status_code, status.HTTP_200_OK)
+        self.assertEqual(returned.data['status'], Task.Status.RETURNED)
