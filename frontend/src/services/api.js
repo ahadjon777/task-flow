@@ -1,9 +1,19 @@
 import axios from 'axios'
 
+const defaultBaseUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api'
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api',
+  baseURL: localStorage.getItem('taskflow_api_url') || defaultBaseUrl,
   timeout: 20000,
 })
+
+export function configureApiBaseUrl(value) {
+  const normalized = value.trim().replace(/\/+$/, '')
+  if (!/^https?:\/\//i.test(normalized)) {
+    throw new Error('Server manzili http:// yoki https:// bilan boshlanishi kerak.')
+  }
+  api.defaults.baseURL = normalized
+  localStorage.setItem('taskflow_api_url', normalized)
+}
 
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem('taskflow_access')
