@@ -38,3 +38,10 @@ src-tauri/gen/
 .vscode/
 .DS_Store
 Thumbs.db
+
+# Vue / Tauri desktop
+frontend/node_modules/
+frontend/dist/
+frontend/src-tauri/target/
+frontend/src-tauri/gen/
+frontend/src-tauri/Cargo.lock
