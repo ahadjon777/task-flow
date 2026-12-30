@@ -92,9 +92,9 @@ class TaskApiTests(APITestCase):
 
     def test_assistant_reviews_delegated_task_then_leader_reviews_parent(self):
         self.client.force_authenticate(self.leader)
-        parent_response = self.client.post(
-            '/api/tasks/', self.create_payload([self.assistant.id]), format='json'
-        )
+        parent_payload = self.create_payload([self.assistant.id])
+        parent_payload['due_at'] = (timezone.now() + timedelta(days=4)).isoformat()
+        parent_response = self.client.post('/api/tasks/', parent_payload, format='json')
         parent_id = parent_response.data['id']
         self.client.force_authenticate(self.assistant)
         self.client.post(f'/api/tasks/{parent_id}/accept/', {}, format='json')
@@ -104,7 +104,7 @@ class TaskApiTests(APITestCase):
         child_payload['parent_task_id'] = parent_id
         self.client.force_authenticate(self.assistant)
         child_response = self.client.post('/api/tasks/', child_payload, format='json')
-        self.assertEqual(child_response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(child_response.status_code, status.HTTP_201_CREATED, child_response.data)
         child_id = child_response.data['id']
 
         self.client.force_authenticate(self.employee)
