@@ -6,8 +6,9 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.views import TokenObtainPairView
 
-from .permissions import IsAdministrator, IsAdministratorOrReadOnly, is_administrator
+from .permissions import IsAdministrator, is_administrator
 from .serializers import (
+    AdminSetPasswordSerializer,
     ChangePasswordSerializer,
     TaskFlowTokenObtainPairSerializer,
     UserCreateSerializer,
@@ -85,6 +86,16 @@ class UserViewSet(viewsets.ModelViewSet):
         return UserSummarySerializer
 
     def get_permissions(self):
-        if self.action in ('create', 'update', 'partial_update', 'destroy'):
+        if self.action in ('create', 'update', 'partial_update', 'destroy', 'set_password'):
             return (IsAdministrator(),)
         return (IsAuthenticated(),)
+
+    @action(detail=True, methods=('post',), url_path='set-password')
+    def set_password(self, request, pk=None):
+        target_user = self.get_object()
+        serializer = AdminSetPasswordSerializer(data=request.data, instance=target_user)
+        serializer.is_valid(raise_exception=True)
+        target_user.set_password(serializer.validated_data['new_password'])
+        target_user.save(update_fields=['password'])
+        return Response({'detail': 'Foydalanuvchi paroli yangilandi.'}, status=status.HTTP_200_OK)
+
