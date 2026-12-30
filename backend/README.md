@@ -22,7 +22,7 @@ Copy-Item .env.example .env
 
 ```powershell
 python manage.py check
-python manage.py makemigrations users
+python manage.py makemigrations users tasks
 python manage.py migrate
 python manage.py createsuperuser
 python manage.py runserver
@@ -32,7 +32,7 @@ API tekshiruv manzili: http://127.0.0.1:8000/api/health/
 
 Django admin: http://127.0.0.1:8000/admin/
 
-> Hozirgi bosqichda foydalanuvchi modeli va backend konfiguratsiyasi tayyorlanmoqda. Biznes modullari keyingi bosqichlarda qo'shiladi.
+> Topshiriqlar moduli topshiriq yaratish, ijrochilarni biriktirish, bajarilish foizini yangilash va topshirish amallarini qo'llab-quvvatlaydi.
 
 ## API manzillari
 
@@ -45,12 +45,12 @@ Django admin: http://127.0.0.1:8000/admin/
 | POST | `/api/users/{id}/set-password/` | Administrator foydalanuvchi parolini tiklaydi |
 | GET/POST | `/api/users/` | Foydalanuvchilar ro'yxati / yaratish (yaratish faqat admin) |
 | GET/PUT/PATCH/DELETE | `/api/users/{id}/` | Foydalanuvchini ko'rish / boshqarish (o'zgartirish faqat admin) |
-| GET | `/api/health/` | API holatini tekshirish |
+| GET | `/api/health/` | API holatini tekshirish |\n| GET/POST | `/api/tasks/` | Ko'rish / topshiriq yaratish va ijrochilarni biriktirish |\n| GET | `/api/tasks/{id}/` | Topshiriq, ijrochilar va tarixini ko'rish |\n| POST | `/api/tasks/{id}/accept/` | Ijrochi topshiriqni qabul qiladi |\n| POST | `/api/tasks/{id}/start/` | Ijrochi ishni boshlaydi |\n| POST | `/api/tasks/{id}/progress/` | Ijrochi bajarilish foizini yangilaydi (1–99) |\n| POST | `/api/tasks/{id}/submit/` | Ijrochi topshiriqni tekshiruvga yuboradi |
 
 Rahbar va rahbar yordamchisi foydalanuvchilar ro'yxatida o'zidan pastdagi bo'ysunuvchilar zanjirini ko'radi. Oddiy xodim faqat o'zini ko'radi. Administrator barcha foydalanuvchilarni boshqaradi.
 
 ## Testlar
 
 ```powershell
-python manage.py test apps.users
+python manage.py test apps.users apps.tasks
 ```
