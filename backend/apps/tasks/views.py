@@ -10,7 +10,8 @@ from rest_framework.response import Response
 from .models import DeadlineExtensionRequest, Task, TaskAssignee, TaskAttachment, TaskHistory
 from .permissions import CanCreateTask
 from .serializers import (TaskActionSerializer, TaskCreateSerializer, TaskProgressSerializer,
-                          TaskReadSerializer, TaskReviewSerializer, TaskAttachmentSerializer,\n                          DeadlineExtensionRequestSerializer, DeadlineReviewSerializer)
+                          TaskReadSerializer, TaskReviewSerializer, TaskAttachmentSerializer,
+                          DeadlineExtensionRequestSerializer, DeadlineReviewSerializer)
 
 User = get_user_model()
 
