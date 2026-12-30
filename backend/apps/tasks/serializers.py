@@ -1,0 +1,106 @@
+from django.contrib.auth import get_user_model
+from django.utils import timezone
+from rest_framework import serializers
+
+from .models import Task, TaskAssignee, TaskHistory
+
+User = get_user_model()
+
+
+class TaskAssigneeSerializer(serializers.ModelSerializer):
+    user_name = serializers.CharField(source='user.get_full_name', read_only=True)
+    user_username = serializers.CharField(source='user.username', read_only=True)
+
+    class Meta:
+        model = TaskAssignee
+        fields = ('id', 'user', 'user_name', 'user_username', 'assigned_by',
+                  'status', 'progress', 'assigned_at', 'accepted_at', 'submitted_at')
+        read_only_fields = fields
+
+
+class TaskHistorySerializer(serializers.ModelSerializer):
+    actor_name = serializers.CharField(source='actor.get_full_name', read_only=True)
+
+    class Meta:
+        model = TaskHistory
+        fields = ('id', 'assignee', 'actor', 'actor_name', 'event',
+                  'from_status', 'to_status', 'comment', 'created_at')
+        read_only_fields = fields
+
+
+class TaskReadSerializer(serializers.ModelSerializer):
+    creator_name = serializers.CharField(source='creator.get_full_name', read_only=True)
+    assignees = TaskAssigneeSerializer(many=True, read_only=True)
+    history = TaskHistorySerializer(many=True, read_only=True)
+    is_overdue = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Task
+        fields = ('id', 'title', 'description', 'creator', 'creator_name', 'priority',
+                  'status', 'starts_at', 'due_at', 'is_overdue', 'assignees',
+                  'history', 'created_at', 'updated_at')
+        read_only_fields = fields
+
+    def get_is_overdue(self, obj):
+        return obj.due_at < timezone.now() and obj.status not in (
+            Task.Status.APPROVED, Task.Status.CANCELLED
+        )
+
+
+class TaskCreateSerializer(serializers.ModelSerializer):
+    assignee_ids = serializers.ListField(
+        child=serializers.IntegerField(min_value=1), write_only=True, allow_empty=False
+    )
+
+    class Meta:
+        model = Task
+        fields = ('id', 'title', 'description', 'priority', 'starts_at', 'due_at', 'assignee_ids')
+        read_only_fields = ('id',)
+
+    def validate(self, attrs):
+        request = self.context['request']
+        creator = request.user
+        due_at = attrs.get('due_at')
+        starts_at = attrs.get('starts_at')
+        if starts_at and due_at and due_at <= starts_at:
+            raise serializers.ValidationError({'due_at': 'Muddat boshlanish vaqtidan keyin bo‘lishi kerak.'})
+        if due_at and due_at <= timezone.now():
+            raise serializers.ValidationError({'due_at': 'Topshiriq muddati kelajakdagi vaqt bo‘lishi kerak.'})
+
+        ids = attrs.get('assignee_ids', [])
+        if len(ids) != len(set(ids)):
+            raise serializers.ValidationError({'assignee_ids': 'Bir xodimni takroran biriktirib bo‘lmaydi.'})
+        users = list(User.objects.filter(id__in=ids, is_active=True))
+        if len(users) != len(ids):
+            raise serializers.ValidationError({'assignee_ids': 'Xodimlardan biri topilmadi yoki faol emas.'})
+
+        if not (creator.is_staff or creator.is_superuser or creator.role == User.Role.ADMIN):
+            direct_ids = set(User.objects.filter(manager=creator, is_active=True).values_list('id', flat=True))
+            invalid = set(ids) - direct_ids
+            if invalid:
+                raise serializers.ValidationError({
+                    'assignee_ids': 'Faqat bevosita bo‘ysunuvchi faol xodimlarga topshiriq berish mumkin.'
+                })
+        attrs['_assignees'] = users
+        return attrs
+
+    def create(self, validated_data):
+        users = validated_data.pop('_assignees')
+        validated_data.pop('assignee_ids')
+        creator = self.context['request'].user
+        task = Task.objects.create(creator=creator, **validated_data)
+        assignments = [
+            TaskAssignee(task=task, user=user, assigned_by=creator)
+            for user in users
+        ]
+        TaskAssignee.objects.bulk_create(assignments)
+        TaskHistory.objects.create(
+            task=task, actor=creator, event='task_created',
+            to_status=Task.Status.ASSIGNED,
+            comment=f'{len(users)} nafar ijrochiga biriktirildi.'
+        )
+        return task
+
+
+class TaskActionSerializer(serializers.Serializer):
+    comment = serializers.CharField(required=False, allow_blank=True, max_length=5000)
