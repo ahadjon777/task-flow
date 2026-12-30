@@ -9,7 +9,7 @@ from rest_framework.response import Response
 
 from .models import Task, TaskAssignee, TaskHistory
 from .permissions import CanCreateTask
-from .serializers import TaskActionSerializer, TaskCreateSerializer, TaskProgressSerializer, TaskReadSerializer
+from .serializers import (TaskActionSerializer, TaskCreateSerializer, TaskProgressSerializer,\n                          TaskReadSerializer, TaskReviewSerializer)
 
 User = get_user_model()
 
@@ -121,6 +121,72 @@ class TaskViewSet(viewsets.ModelViewSet):
         return self._change_assignment(request, self.get_object(),
                                        TaskAssignee.Status.SUBMITTED, 'task_submitted')
 
+
+
+    @action(detail=True, methods=('post',))
+    def review(self, request, pk=None):
+        serializer = TaskReviewSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        task = self.get_object()
+        user = request.user
+        admin = user.is_staff or user.is_superuser or user.role == User.Role.ADMIN
+        if task.creator_id != user.id and not admin:
+            raise PermissionDenied('Topshiriqni faqat uni bergan rahbar yoki yordamchi tekshirishi mumkin.')
+        if task.status != Task.Status.AWAITING_REVIEW:
+            raise ValidationError({'status': 'Topshiriq hozir tekshiruv holatida emas.'})
+
+        decision = serializer.validated_data['decision']
+        comment = serializer.validated_data.get('comment', '')
+        old_status = task.status
+        with transaction.atomic():
+            if decision == 'returned':
+                task.status = Task.Status.RETURNED
+                task.save(update_fields=('status', 'updated_at'))
+                task.assignees.update(status=TaskAssignee.Status.RETURNED)
+                event = 'task_returned'
+                new_status = Task.Status.RETURNED
+            else:
+                task.status = Task.Status.APPROVED
+                task.save(update_fields=('status', 'updated_at'))
+                task.assignees.update(status=TaskAssignee.Status.APPROVED)
+                event = 'task_approved'
+                new_status = Task.Status.APPROVED
+
+                if task.parent_task_id:
+                    parent_assignment = TaskAssignee.objects.select_for_update().filter(
+                        task=task.parent_task, user=task.creator
+                    ).first()
+                    if parent_assignment:
+                        parent_old_status = parent_assignment.status
+                        parent_assignment.status = TaskAssignee.Status.SUBMITTED
+                        parent_assignment.progress = 100
+                        parent_assignment.submitted_at = timezone.now()
+                        parent_assignment.save(update_fields=(
+                            'status', 'progress', 'submitted_at'
+                        ))
+                        all_submitted = not task.parent_task.assignees.exclude(
+                            status__in=(TaskAssignee.Status.SUBMITTED, TaskAssignee.Status.APPROVED)
+                        ).exists()
+                        task.parent_task.status = (
+                            Task.Status.AWAITING_REVIEW if all_submitted else Task.Status.IN_PROGRESS
+                        )
+                        task.parent_task.save(update_fields=('status', 'updated_at'))
+                        TaskHistory.objects.create(
+                            task=task.parent_task, assignee=parent_assignment,
+                            actor=user, event='delegated_task_approved',
+                            from_status=parent_old_status,
+                            to_status=TaskAssignee.Status.SUBMITTED,
+                            comment='Quyi topshiriq tekshirilib tasdiqlandi.'
+                        )
+
+            TaskHistory.objects.create(
+                task=task, actor=user, event=event,
+                from_status=old_status, to_status=new_status, comment=comment
+            )
+
+        task.refresh_from_db()
+        task._prefetched_objects_cache = {}
+        return Response(TaskReadSerializer(task, context=self.get_serializer_context()).data)
 
     @action(detail=True, methods=('post',), url_path='progress')
     def update_progress(self, request, pk=None):
