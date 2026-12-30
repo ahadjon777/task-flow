@@ -96,6 +96,9 @@ class TaskApiTests(APITestCase):
             '/api/tasks/', self.create_payload([self.assistant.id]), format='json'
         )
         parent_id = parent_response.data['id']
+        self.client.force_authenticate(self.assistant)
+        self.client.post(f'/api/tasks/{parent_id}/accept/', {}, format='json')
+        self.client.post(f'/api/tasks/{parent_id}/start/', {}, format='json')
 
         child_payload = self.create_payload([self.employee.id])
         child_payload['parent_task_id'] = parent_id
