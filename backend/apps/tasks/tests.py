@@ -69,6 +69,9 @@ class TaskApiTests(APITestCase):
         self.client.force_authenticate(self.assistant)
         self.assertEqual(self.client.post(f'/api/tasks/{task_id}/accept/', {}, format='json').status_code, 200)
         self.assertEqual(self.client.post(f'/api/tasks/{task_id}/start/', {}, format='json').status_code, 200)
+        progress = self.client.post(f'/api/tasks/{task_id}/progress/', {'progress': 60, 'comment': 'Ish davom etmoqda'}, format='json')
+        self.assertEqual(progress.status_code, status.HTTP_200_OK)
+        self.assertEqual(progress.data['assignees'][0]['progress'], 60)
         submitted = self.client.post(
             f'/api/tasks/{task_id}/submit/', {'comment': 'Bajarildi'}, format='json'
         )
