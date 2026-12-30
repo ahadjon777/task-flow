@@ -1,11 +1,12 @@
 from datetime import timedelta
+from django.core.files.uploadedfile import SimpleUploadedFile
 
 from django.contrib.auth import get_user_model
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APITestCase
 
-from .models import Task, TaskAssignee, TaskHistory
+from .models import DeadlineExtensionRequest, Task, TaskAssignee, TaskAttachment, TaskHistory
 
 User = get_user_model()
 
@@ -162,3 +163,42 @@ class TaskApiTests(APITestCase):
         )
         self.assertEqual(returned.status_code, status.HTTP_200_OK)
         self.assertEqual(returned.data['status'], Task.Status.RETURNED)
+
+
+    def test_assignee_can_upload_attachment(self):
+        self.client.force_authenticate(self.leader)
+        created = self.client.post('/api/tasks/', self.create_payload(), format='json')
+        task_id = created.data['id']
+        self.client.force_authenticate(self.assistant)
+        upload = SimpleUploadedFile('hisobot.pdf', b'%PDF-1.4 sample', content_type='application/pdf')
+        response = self.client.post(
+            f'/api/tasks/{task_id}/attachments/', {'file': upload}, format='multipart'
+        )
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+        self.assertEqual(TaskAttachment.objects.filter(task_id=task_id).count(), 1)
+
+    def test_assignee_requests_deadline_extension_and_leader_approves(self):
+        self.client.force_authenticate(self.leader)
+        created = self.client.post('/api/tasks/', self.create_payload(), format='json')
+        task_id = created.data['id']
+        old_due = Task.objects.get(pk=task_id).due_at
+        new_due = old_due + timedelta(days=3)
+
+        self.client.force_authenticate(self.assistant)
+        request_response = self.client.post(
+            f'/api/tasks/{task_id}/deadline-requests/',
+            {'requested_due_at': new_due.isoformat(), 'reason': 'Qo‘shimcha vaqt kerak'},
+            format='json'
+        )
+        self.assertEqual(request_response.status_code, status.HTTP_201_CREATED, request_response.data)
+        request_id = request_response.data['id']
+
+        self.client.force_authenticate(self.leader)
+        reviewed = self.client.post(
+            f'/api/tasks/{task_id}/review-deadline/',
+            {'request_id': request_id, 'decision': 'approved', 'comment': 'Ma’qullandi'},
+            format='json'
+        )
+        self.assertEqual(reviewed.status_code, status.HTTP_200_OK, reviewed.data)
+        self.assertEqual(reviewed.data['status'], DeadlineExtensionRequest.Status.APPROVED)
+        self.assertEqual(Task.objects.get(pk=task_id).due_at, new_due)
