@@ -57,7 +57,7 @@ class ChangePasswordView(APIView):
 
 class UserViewSet(viewsets.ModelViewSet):
     queryset = User.objects.select_related('manager').all()
-    permission_classes = (IsAuthenticated, IsAdministratorOrReadOnly)
+    permission_classes = (IsAuthenticated,)
 
     def get_queryset(self):
         user = self.request.user
