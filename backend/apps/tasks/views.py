@@ -143,7 +143,10 @@ class TaskViewSet(viewsets.ModelViewSet):
             to_status=assignment.status,
             comment=serializer.validated_data.get('comment', '')
         )
+        task.refresh_from_db()
+        task._prefetched_objects_cache = {}
         return Response(TaskReadSerializer(task, context=self.get_serializer_context()).data)
+
 
 from django.db.models import Q
 
