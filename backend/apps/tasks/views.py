@@ -1,0 +1,127 @@
+from django.contrib.auth import get_user_model
+from django.db import transaction
+from django.utils import timezone
+from rest_framework import status, viewsets
+from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+
+from .models import Task, TaskAssignee, TaskHistory
+from .permissions import CanCreateTask
+from .serializers import TaskActionSerializer, TaskCreateSerializer, TaskReadSerializer
+
+User = get_user_model()
+
+
+def subordinate_ids(user):
+    visible = {user.pk}
+    frontier = {user.pk}
+    while frontier:
+        children = set(User.objects.filter(manager_id__in=frontier).values_list('id', flat=True))
+        children -= visible
+        visible.update(children)
+        frontier = children
+    return visible
+
+
+class TaskViewSet(viewsets.ModelViewSet):
+    permission_classes = (IsAuthenticated,)
+    http_method_names = ('get', 'post', 'head', 'options')
+
+    def get_queryset(self):
+        user = self.request.user
+        qs = Task.objects.select_related('creator').prefetch_related(
+            'assignees__user', 'history__actor'
+        ).distinct()
+        if is_admin := (user.is_staff or user.is_superuser or user.role == User.Role.ADMIN):
+            return qs
+        visible_ids = subordinate_ids(user)
+        return qs.filter(
+            models_q_creator_or_assignee(visible_ids)
+        )
+
+    def get_serializer_class(self):
+        if self.action == 'create':
+            return TaskCreateSerializer
+        return TaskReadSerializer
+
+    def get_permissions(self):
+        if self.action == 'create':
+            return (IsAuthenticated(), CanCreateTask())
+        return (IsAuthenticated(),)
+
+    def create(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        with transaction.atomic():
+            task = serializer.save()
+        return Response(TaskReadSerializer(task, context=self.get_serializer_context()).data,
+                        status=status.HTTP_201_CREATED)
+
+    def _get_my_assignment(self, task):
+        try:
+            return task.assignees.get(user=self.request.user)
+        except TaskAssignee.DoesNotExist:
+            raise PermissionDenied('Bu topshiriq sizga biriktirilmagan.')
+
+    def _change_assignment(self, request, task, new_status, event, progress=None):
+        assignment = self._get_my_assignment(task)
+        allowed = {
+            TaskAssignee.Status.ACCEPTED: (TaskAssignee.Status.ASSIGNED,),
+            TaskAssignee.Status.IN_PROGRESS: (
+                TaskAssignee.Status.ASSIGNED, TaskAssignee.Status.ACCEPTED,
+                TaskAssignee.Status.RETURNED,
+            ),
+            TaskAssignee.Status.SUBMITTED: (
+                TaskAssignee.Status.IN_PROGRESS, TaskAssignee.Status.ACCEPTED,
+            ),
+        }
+        if assignment.status not in allowed[new_status]:
+            raise ValidationError({'status': 'Topshiriqning joriy holatidan bu amalni bajarib bo‘lmaydi.'})
+        old_status = assignment.status
+        assignment.status = new_status
+        if new_status == TaskAssignee.Status.ACCEPTED and not assignment.accepted_at:
+            assignment.accepted_at = timezone.now()
+        if new_status == TaskAssignee.Status.SUBMITTED:
+            assignment.progress = 100
+            assignment.submitted_at = timezone.now()
+        elif progress is not None:
+            assignment.progress = progress
+        assignment.save()
+
+        all_submitted = not task.assignees.exclude(
+            status__in=(TaskAssignee.Status.SUBMITTED, TaskAssignee.Status.APPROVED)
+        ).exists()
+        task.status = Task.Status.AWAITING_REVIEW if all_submitted else Task.Status.IN_PROGRESS
+        task.save(update_fields=('status', 'updated_at'))
+        TaskHistory.objects.create(
+            task=task, assignee=assignment, actor=request.user, event=event,
+            from_status=old_status, to_status=new_status,
+            comment=request.data.get('comment', '')
+        )
+        return Response(TaskReadSerializer(task, context=self.get_serializer_context()).data)
+
+    @action(detail=True, methods=('post',))
+    def accept(self, request, pk=None):
+        return self._change_assignment(request, self.get_object(),
+                                       TaskAssignee.Status.ACCEPTED, 'task_accepted')
+
+    @action(detail=True, methods=('post',))
+    def start(self, request, pk=None):
+        return self._change_assignment(request, self.get_object(),
+                                       TaskAssignee.Status.IN_PROGRESS, 'task_started')
+
+    @action(detail=True, methods=('post',))
+    def submit(self, request, pk=None):
+        serializer = TaskActionSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        return self._change_assignment(request, self.get_object(),
+                                       TaskAssignee.Status.SUBMITTED, 'task_submitted')
+
+
+from django.db.models import Q
+
+
+def models_q_creator_or_assignee(visible_ids):
+    return Q(creator_id__in=visible_ids) | Q(assignees__user_id__in=visible_ids)
