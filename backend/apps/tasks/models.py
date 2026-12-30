@@ -21,7 +21,9 @@ class Task(models.Model):
     description = models.TextField(blank=True, verbose_name='Topshiriq tavsifi')
     creator = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
                                 related_name='created_tasks', verbose_name='Topshiriq beruvchi')
-    parent_task = models.ForeignKey('self', on_delete=models.SET_NULL, null=True, blank=True,\n                                    related_name='subtasks', verbose_name='Yuqori topshiriq')\n    priority = models.CharField(max_length=16, choices=Priority.choices,
+    parent_task = models.ForeignKey('self', on_delete=models.SET_NULL, null=True, blank=True,
+                                    related_name='subtasks', verbose_name='Yuqori topshiriq')
+    priority = models.CharField(max_length=16, choices=Priority.choices,
                                 default=Priority.NORMAL, verbose_name='Ustuvorlik')
     status = models.CharField(max_length=24, choices=Status.choices,
                               default=Status.ASSIGNED, verbose_name='Holati')
