@@ -5,7 +5,7 @@ import TasksView from '../views/TasksView.vue'
 import TaskDetailView from '../views/TaskDetailView.vue'
 
 const router = createRouter({
-  history: createWebHistory(),
+  history: createWebHashHistory(),
   routes: [
     { path: '/login', component: LoginView, meta: { guest: true } },
     { path: '/', component: TasksView, meta: { requiresAuth: true } },
