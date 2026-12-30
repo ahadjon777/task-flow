@@ -1,4 +1,5 @@
 from django.contrib.auth import get_user_model
+from django.http import FileResponse
 from django.db import transaction
 from django.utils import timezone
 from rest_framework import status, viewsets
@@ -198,6 +199,20 @@ class TaskViewSet(viewsets.ModelViewSet):
         task._prefetched_objects_cache = {}
         return Response(TaskReadSerializer(task, context=self.get_serializer_context()).data)
 
+
+
+    @action(detail=True, methods=('get',), url_path=r'attachments/(?P<attachment_id>[^/.]+)/download')
+    def download_attachment(self, request, pk=None, attachment_id=None):
+        task = self.get_object()
+        try:
+            attachment = task.attachments.get(pk=attachment_id)
+        except TaskAttachment.DoesNotExist:
+            raise ValidationError({'attachment_id': 'Fayl topilmadi.'})
+        response = FileResponse(
+            attachment.file.open('rb'), as_attachment=True,
+            filename=attachment.original_name
+        )
+        return response
 
     @action(detail=True, methods=('get', 'post'), url_path='attachments')
     def attachments(self, request, pk=None):
