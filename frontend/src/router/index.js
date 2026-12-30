@@ -7,7 +7,7 @@ import TaskDetailView from '../views/TaskDetailView.vue'
 const router = createRouter({
   history: createWebHistory(),
   routes: [
-    { path:: '/login', component: LoginView, meta: { guest: true } },
+    { path: '/login', component: LoginView, meta: { guest: true } },
     { path: '/', component: TasksView, meta: { requiresAuth: true } },
     { path: '/tasks/:id', component: TaskDetailView, meta: { requiresAuth: true } },
     { path: '/:pathMatch(.*)*', redirect: '/' },
