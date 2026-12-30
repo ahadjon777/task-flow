@@ -189,7 +189,8 @@ class TaskApiTests(APITestCase):
         )
         self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
         self.assertEqual(TaskAttachment.objects.filter(task_id=task_id).count(), 1)
-        download = self.client.get(f'/api/tasks/{task_id}/attachments/{response.data[\'id\']}/download/')
+        attachment_id = response.data['id']
+        download = self.client.get(f'/api/tasks/{task_id}/attachments/{attachment_id}/download/')
         self.assertEqual(download.status_code, status.HTTP_200_OK)
         self.assertEqual(b''.join(download.streaming_content), b'%PDF-1.4 sample')
 
