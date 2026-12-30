@@ -1,10 +1,12 @@
 <script setup>
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { useAuthStore } from '../stores/auth'\nimport api, { configureApiBaseUrl } from '../services/api'
+import { useAuthStore } from '../stores/auth'
+import { configureApiBaseUrl } from '../services/api'
 
 const username = ref('')
-const password = ref('')\nconst serverUrl = ref(localStorage.getItem('taskflow_api_url') || import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api')
+const password = ref('')
+const serverUrl = ref(localStorage.getItem('taskflow_api_url') || import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api')
 const loading = ref(false)
 const error = ref('')
 const router = useRouter()
@@ -14,6 +16,7 @@ async function submit() {
   error.value = ''
   loading.value = true
   try {
+    configureApiBaseUrl(serverUrl.value)
     await auth.login(username.value, password.value)
     router.push('/')
   } catch (e) {
@@ -40,7 +43,10 @@ async function submit() {
         <div class="eyebrow">XUSH KELIBSIZ</div>
         <h2>Tizimga kirish</h2>
         <p class="muted">Davom etish uchun login va parolingizni kiriting.</p>
-        <label for="serverUrl">Server manzili</label>\n        <InputText id="serverUrl" v-model="serverUrl" class="w-full" placeholder="http://192.168.1.10:8000/api" required />\n        <small class="muted">Tashkilot serverining LAN manzili. Shu kompyuterda server bo‘lsa localhost qoldiring.</small>\n        <label for="username">Login</label>
+        <label for="serverUrl">Server manzili</label>
+        <InputText id="serverUrl" v-model="serverUrl" class="w-full" placeholder="http://192.168.1.10:8000/api" required />
+        <small class="muted">Tashkilot serverining LAN manzili. Shu kompyuterda server bo‘lsa localhost qoldiring.</small>
+        <label for="username">Login</label>
         <InputText id="username" v-model="username" autocomplete="username" placeholder="Login" class="w-full" required />
         <label for="password">Parol</label>
         <Password id="password" v-model="password" :feedback="false" toggle-mask input-class="w-full" class="w-full" placeholder="Parol" autocomplete="current-password" required />
