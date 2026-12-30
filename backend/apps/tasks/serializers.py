@@ -154,14 +154,18 @@ class TaskReviewSerializer(serializers.Serializer):
 
 
 class TaskAttachmentSerializer(serializers.ModelSerializer):
+    download_url = serializers.SerializerMethodField()
     uploaded_by_name = serializers.CharField(source='uploaded_by.get_full_name', read_only=True)
 
     class Meta:
         model = TaskAttachment
-        fields = ('id', 'file', 'original_name', 'file_size', 'uploaded_by',
+        fields = ('id', 'download_url', 'original_name', 'file_size', 'uploaded_by',
                   'uploaded_by_name', 'created_at')
         read_only_fields = ('id', 'original_name', 'file_size', 'uploaded_by',
                             'uploaded_by_name', 'created_at')
+
+    def get_download_url(self, obj):
+        return f'/api/tasks/{obj.task_id}/attachments/{obj.id}/download/'
 
     def validate_file(self, value):
         import os
