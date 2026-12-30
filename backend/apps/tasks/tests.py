@@ -87,4 +87,4 @@ class TaskApiTests(APITestCase):
         self.client.force_authenticate(self.other)
         response = self.client.get('/api/tasks/')
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(response.data['count'], 0)
+        self.assertEqual(len(response.data), 0)
