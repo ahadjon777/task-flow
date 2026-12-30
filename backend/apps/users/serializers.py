@@ -69,9 +69,11 @@ class UserUpdateSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError('Xodim boshqa xodimga rahbar bo‘la olmaydi.')
         if manager and instance:
             current = manager
-            while current is not None:
+            visited = set()
+            while current is not None and current.pk not in visited:
                 if current.pk == instance.pk:
                     raise serializers.ValidationError('Tashkiliy tuzilmada sikl hosil qilish mumkin emas.')
+                visited.add(current.pk)
                 current = current.manager
         return manager
 
