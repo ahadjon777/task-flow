@@ -45,9 +45,15 @@ Django admin: http://127.0.0.1:8000/admin/
 | POST | `/api/users/{id}/set-password/` | Administrator foydalanuvchi parolini tiklaydi |
 | GET/POST | `/api/users/` | Foydalanuvchilar ro'yxati / yaratish (yaratish faqat admin) |
 | GET/PUT/PATCH/DELETE | `/api/users/{id}/` | Foydalanuvchini ko'rish / boshqarish (o'zgartirish faqat admin) |
-| GET | `/api/health/` | API holatini tekshirish |\n| GET/POST | `/api/tasks/` | Ko'rish / topshiriq yaratish va ijrochilarni biriktirish |\n| GET | `/api/tasks/{id}/` | Topshiriq, ijrochilar va tarixini ko'rish |
+| GET | `/api/health/` | API holatini tekshirish |
+| GET/POST | `/api/tasks/` | Ko'rish / topshiriq yaratish va ijrochilarni biriktirish |
+| GET | `/api/tasks/{id}/` | Topshiriq, ijrochilar va tarixini ko'rish |
 
-Quyi topshiriq yaratishda `parent_task_id` yuboriladi. Yordamchi xodimning quyi topshirig‘ini tasdiqlagach, yuqori topshiriq rahbarning yakuniy tekshiruviga o‘tadi.\n| POST | `/api/tasks/{id}/accept/` | Ijrochi topshiriqni qabul qiladi |\n| POST | `/api/tasks/{id}/start/` | Ijrochi ishni boshlaydi |\n| POST | `/api/tasks/{id}/progress/` | Ijrochi bajarilish foizini yangilaydi (1–99) |\n| POST | `/api/tasks/{id}/submit/` | Ijrochi topshiriqni tekshiruvga yuboradi |
+Quyi topshiriq yaratishda `parent_task_id` yuboriladi. Yordamchi xodimning quyi topshirig‘ini tasdiqlagach, yuqori topshiriq rahbarning yakuniy tekshiruviga o‘tadi.
+| POST | `/api/tasks/{id}/accept/` | Ijrochi topshiriqni qabul qiladi |
+| POST | `/api/tasks/{id}/start/` | Ijrochi ishni boshlaydi |
+| POST | `/api/tasks/{id}/progress/` | Ijrochi bajarilish foizini yangilaydi (1–99) |
+| POST | `/api/tasks/{id}/submit/` | Ijrochi topshiriqni tekshiruvga yuboradi |
 | POST | `/api/tasks/{id}/review/` | Topshiriqni bergan rahbar/yordamchi tasdiqlaydi yoki sabab bilan qaytaradi |
 
 Rahbar va rahbar yordamchisi foydalanuvchilar ro'yxatida o'zidan pastdagi bo'ysunuvchilar zanjirini ko'radi. Oddiy xodim faqat o'zini ko'radi. Administrator barcha foydalanuvchilarni boshqaradi.
