@@ -9,7 +9,7 @@ from rest_framework.response import Response
 
 from .models import Task, TaskAssignee, TaskHistory
 from .permissions import CanCreateTask
-from .serializers import TaskActionSerializer, TaskCreateSerializer, TaskReadSerializer
+from .serializers import TaskActionSerializer, TaskCreateSerializer, TaskProgressSerializer, TaskReadSerializer
 
 User = get_user_model()
 
@@ -119,6 +119,33 @@ class TaskViewSet(viewsets.ModelViewSet):
         return self._change_assignment(request, self.get_object(),
                                        TaskAssignee.Status.SUBMITTED, 'task_submitted')
 
+
+    @action(detail=True, methods=('post',), url_path='progress')
+    def update_progress(self, request, pk=None):
+        serializer = TaskProgressSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        task = self.get_object()
+        assignment = self._get_my_assignment(task)
+        if assignment.status not in (
+            TaskAssignee.Status.ACCEPTED,
+            TaskAssignee.Status.IN_PROGRESS,
+            TaskAssignee.Status.RETURNED,
+        ):
+            raise ValidationError({'status': 'Bu holatda bajarilish foizini yangilab bo‘lmaydi.'})
+
+        old_status = assignment.status
+        assignment.status = TaskAssignee.Status.IN_PROGRESS
+        assignment.progress = serializer.validated_data['progress']
+        assignment.save(update_fields=('status', 'progress'))
+        task.status = Task.Status.IN_PROGRESS
+        task.save(update_fields=('status', 'updated_at'))
+        TaskHistory.objects.create(
+            task=task, assignee=assignment, actor=request.user,
+            event='progress_updated', from_status=old_status,
+            to_status=assignment.status,
+            comment=serializer.validated_data.get('comment', '')
+        )
+        return Response(TaskReadSerializer(task, context=self.get_serializer_context()).data)
 
 from django.db.models import Q
 
