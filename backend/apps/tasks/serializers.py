@@ -33,11 +33,12 @@ class TaskReadSerializer(serializers.ModelSerializer):
     assignees = TaskAssigneeSerializer(many=True, read_only=True)
     history = TaskHistorySerializer(many=True, read_only=True)
     is_overdue = serializers.SerializerMethodField()
+    parent_task_id = serializers.IntegerField(read_only=True)
 
     class Meta:
         model = Task
-        fields = ('id', 'title', 'description', 'creator', 'creator_name', 'priority',
-                  'status', 'starts_at', 'due_at', 'is_overdue', 'assignees',
+        fields = ('id', 'title', 'description', 'creator', 'creator_name', 'parent_task_id',
+                  'priority', 'status', 'starts_at', 'due_at', 'is_overdue', 'assignees',
                   'history', 'created_at', 'updated_at')
         read_only_fields = fields
 
@@ -48,18 +49,19 @@ class TaskReadSerializer(serializers.ModelSerializer):
 
 
 class TaskCreateSerializer(serializers.ModelSerializer):
+    parent_task_id = serializers.IntegerField(required=False, min_value=1, write_only=True)
     assignee_ids = serializers.ListField(
         child=serializers.IntegerField(min_value=1), write_only=True, allow_empty=False
     )
 
     class Meta:
         model = Task
-        fields = ('id', 'title', 'description', 'priority', 'starts_at', 'due_at', 'parent_task_id', 'assignee_ids')
+        fields = ('id', 'title', 'description', 'priority', 'starts_at', 'due_at',
+                  'parent_task_id', 'assignee_ids')
         read_only_fields = ('id',)
 
     def validate(self, attrs):
-        request = self.context['request']
-        creator = request.user
+        creator = self.context['request'].user
         due_at = attrs.get('due_at')
         starts_at = attrs.get('starts_at')
         if starts_at and due_at and due_at <= starts_at:
@@ -76,24 +78,53 @@ class TaskCreateSerializer(serializers.ModelSerializer):
 
         if not (creator.is_staff or creator.is_superuser or creator.role == User.Role.ADMIN):
             direct_ids = set(User.objects.filter(manager=creator, is_active=True).values_list('id', flat=True))
-            invalid = set(ids) - direct_ids
-            if invalid:
+            if set(ids) - direct_ids:
                 raise serializers.ValidationError({
                     'assignee_ids': 'Faqat bevosita bo‘ysunuvchi faol xodimlarga topshiriq berish mumkin.'
                 })
+
+        parent_id = attrs.get('parent_task_id')
+        parent_task = None
+        if parent_id is not None:
+            try:
+                parent_task = Task.objects.get(pk=parent_id)
+            except Task.DoesNotExist:
+                raise serializers.ValidationError({'parent_task_id': 'Yuqori topshiriq topilmadi.'})
+            parent_assignment = parent_task.assignees.filter(user=creator).first()
+            if not parent_assignment:
+                raise serializers.ValidationError({'parent_task_id': 'Siz bu topshiriqning ijrochisi emassiz.'})
+            if parent_assignment.status not in (
+                TaskAssignee.Status.ACCEPTED,
+                TaskAssignee.Status.IN_PROGRESS,
+                TaskAssignee.Status.RETURNED,
+            ):
+                raise serializers.ValidationError({
+                    'parent_task_id': 'Avval yuqori topshiriqni qabul qiling va ishni boshlang.'
+                })
+            if parent_task.status in (Task.Status.APPROVED, Task.Status.CANCELLED):
+                raise serializers.ValidationError({
+                    'parent_task_id': 'Yakunlangan topshiriqqa yangi topshiriq biriktirib bo‘lmaydi.'
+                })
+            if due_at and due_at > parent_task.due_at:
+                raise serializers.ValidationError({
+                    'due_at': 'Quyi topshiriq muddati yuqori topshiriq muddatidan oshmasligi kerak.'
+                })
+
+        attrs['_parent_task'] = parent_task
         attrs['_assignees'] = users
         return attrs
 
     def create(self, validated_data):
         users = validated_data.pop('_assignees')
+        parent_task = validated_data.pop('_parent_task')
         validated_data.pop('assignee_ids')
+        validated_data.pop('parent_task_id', None)
         creator = self.context['request'].user
         task = Task.objects.create(creator=creator, parent_task=parent_task, **validated_data)
-        assignments = [
+        TaskAssignee.objects.bulk_create([
             TaskAssignee(task=task, user=user, assigned_by=creator)
             for user in users
-        ]
-        TaskAssignee.objects.bulk_create(assignments)
+        ])
         TaskHistory.objects.create(
             task=task, actor=creator, event='task_created',
             to_status=Task.Status.ASSIGNED,
@@ -109,7 +140,6 @@ class TaskActionSerializer(serializers.Serializer):
 class TaskProgressSerializer(serializers.Serializer):
     progress = serializers.IntegerField(min_value=1, max_value=99)
     comment = serializers.CharField(required=False, allow_blank=True, max_length=5000)
-
 
 
 class TaskReviewSerializer(serializers.Serializer):
