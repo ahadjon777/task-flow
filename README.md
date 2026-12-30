@@ -41,8 +41,8 @@ Har bir bosqich alohida tekshiriladi va Git commit bilan saqlanadi.
 Windows PowerShell'da repozitoriya ildizida:
 
 ```powershell
-Copy-Item backend/.env.example backend/.env
-# backend/.env ichidagi DB_PASSWORD va DJANGO_SECRET_KEY qiymatlarini o'zgartiring
+Copy-Item .env.example .env
+# .env ichidagi DB_PASSWORD va DJANGO_SECRET_KEY qiymatlarini o'zgartiring
 docker compose up --build -d
 ```
 
