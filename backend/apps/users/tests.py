@@ -47,10 +47,11 @@ class AuthenticationTests(APITestCase):
 
     def test_administrator_can_reset_user_password(self):
         administrator = User.objects.create_user(username='administrator', password='StrongPass123!', role=User.Role.ADMIN)
+        employee = User.objects.create_user(username='reset-target', password='StrongPass123!', role=User.Role.EMPLOYEE)
         self.client.force_authenticate(administrator)
-        response = self.client.post(f'/api/users/{self.employee.id}/set-password/', {
+        response = self.client.post(f'/api/users/{employee.id}/set-password/', {
             'new_password': 'AnotherStrongPass456!'
         }, format='json')
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.employee.refresh_from_db()
-        self.assertTrue(self.employee.check_password('AnotherStrongPass456!'))
+        employee.refresh_from_db()
+        self.assertTrue(employee.check_password('AnotherStrongPass456!'))
