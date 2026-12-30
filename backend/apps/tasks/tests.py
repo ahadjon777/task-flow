@@ -91,42 +91,55 @@ class TaskApiTests(APITestCase):
         self.assertEqual(len(response.data), 0)
 
 
-    def test_assistant_reviews_delegated_task_then_leader_reviews_parent(self):
+    def test_assistant_reviews_all_subtasks_before_leader_reviews_parent(self):
         self.client.force_authenticate(self.leader)
         parent_payload = self.create_payload([self.assistant.id])
         parent_payload['due_at'] = (timezone.now() + timedelta(days=4)).isoformat()
         parent_response = self.client.post('/api/tasks/', parent_payload, format='json')
         parent_id = parent_response.data['id']
+
         self.client.force_authenticate(self.assistant)
         self.client.post(f'/api/tasks/{parent_id}/accept/', {}, format='json')
         self.client.post(f'/api/tasks/{parent_id}/start/', {}, format='json')
 
         child_payload = self.create_payload([self.employee.id])
         child_payload['parent_task_id'] = parent_id
-        self.client.force_authenticate(self.assistant)
-        child_response = self.client.post('/api/tasks/', child_payload, format='json')
-        self.assertEqual(child_response.status_code, status.HTTP_201_CREATED, child_response.data)
-        child_id = child_response.data['id']
+        first_child = self.client.post('/api/tasks/', child_payload, format='json')
+        second_child = self.client.post('/api/tasks/', child_payload, format='json')
+        self.assertEqual(first_child.status_code, status.HTTP_201_CREATED, first_child.data)
+        self.assertEqual(second_child.status_code, status.HTTP_201_CREATED, second_child.data)
 
         self.client.force_authenticate(self.employee)
-        self.client.post(f'/api/tasks/{child_id}/accept/', {}, format='json')
-        self.client.post(f'/api/tasks/{child_id}/start/', {}, format='json')
-        submitted = self.client.post(
-            f'/api/tasks/{child_id}/submit/', {'comment': 'Bajarildi'}, format='json'
-        )
-        self.assertEqual(submitted.status_code, status.HTTP_200_OK)
-        self.assertEqual(submitted.data['status'], Task.Status.AWAITING_REVIEW)
+        for child in (first_child.data, second_child.data):
+            child_id = child['id']
+            self.client.post(f'/api/tasks/{child_id}/accept/', {}, format='json')
+            self.client.post(f'/api/tasks/{child_id}/start/', {}, format='json')
+            submitted = self.client.post(
+                f'/api/tasks/{child_id}/submit/', {'comment': 'Bajarildi'}, format='json'
+            )
+            self.assertEqual(submitted.status_code, status.HTTP_200_OK)
 
-        self.client.force_authenticate(self.assistant)
-        reviewed = self.client.post(
-            f'/api/tasks/{child_id}/review/',
-            {'decision': 'approved', 'comment': 'Tekshirildi'}, format='json'
-        )
-        self.assertEqual(reviewed.status_code, status.HTTP_200_OK)
+            self.client.force_authenticate(self.assistant)
+            reviewed = self.client.post(
+                f'/api/tasks/{child_id}/review/',
+                {'decision': 'approved', 'comment': 'Tekshirildi'}, format='json'
+            )
+            self.assertEqual(reviewed.status_code, status.HTTP_200_OK)
+            if child['id'] == first_child.data['id']:
+                parent = Task.objects.get(pk=parent_id)
+                self.assertEqual(parent.status, Task.Status.IN_PROGRESS)
+                self.assertEqual(
+                    parent.assignees.get(user=self.assistant).status,
+                    TaskAssignee.Status.IN_PROGRESS
+                )
+            self.client.force_authenticate(self.employee)
+
         parent = Task.objects.get(pk=parent_id)
         self.assertEqual(parent.status, Task.Status.AWAITING_REVIEW)
-        parent_assignment = parent.assignees.get(user=self.assistant)
-        self.assertEqual(parent_assignment.status, TaskAssignee.Status.SUBMITTED)
+        self.assertEqual(
+            parent.assignees.get(user=self.assistant).status,
+            TaskAssignee.Status.SUBMITTED
+        )
 
         self.client.force_authenticate(self.leader)
         final = self.client.post(
