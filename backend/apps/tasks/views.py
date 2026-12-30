@@ -9,7 +9,8 @@ from rest_framework.response import Response
 
 from .models import Task, TaskAssignee, TaskHistory
 from .permissions import CanCreateTask
-from .serializers import (TaskActionSerializer, TaskCreateSerializer, TaskProgressSerializer,\n                          TaskReadSerializer, TaskReviewSerializer)
+from .serializers import (TaskActionSerializer, TaskCreateSerializer, TaskProgressSerializer,
+                          TaskReadSerializer, TaskReviewSerializer)
 
 User = get_user_model()
 
