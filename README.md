@@ -46,6 +46,12 @@ Brauzer: http://localhost:5173/
 
 Frontend .env faylidagi `VITE_API_BASE_URL` orqali backend manzilini oladi. Desktop klient yig'ilmasida bu manzil tashkilot serverining LAN IP manziliga o'zgartiriladi.
 
+## Windows desktop (Tauri)
+
+Desktop dasturini ishlab chiqish va Windows installer yig‘ish bo‘yicha talablar hamda buyruqlar: [frontend/src-tauri/README.md](frontend/src-tauri/README.md).
+
+Login oynasida markaziy serverning LAN manzili kiritiladi. Masalan: `http://192.168.1.10:8000/api`.
+
 ## Test
 GitHub Actions backend tekshiruvlari va frontend build jarayonlarini alohida bajaradi.
 
