@@ -2,7 +2,7 @@ from django.contrib.auth import get_user_model
 from django.utils import timezone
 from rest_framework import serializers
 
-from .models import Task, TaskAssignee, TaskHistory
+from .models import (DeadlineExtensionRequest, Task, TaskAssignee, TaskAttachment, TaskHistory)
 
 User = get_user_model()
 
@@ -150,3 +150,71 @@ class TaskReviewSerializer(serializers.Serializer):
         if attrs['decision'] == 'returned' and not attrs.get('comment', '').strip():
             raise serializers.ValidationError({'comment': 'Qaytarish sababini yozish shart.'})
         return attrs
+
+
+
+class TaskAttachmentSerializer(serializers.ModelSerializer):
+    uploaded_by_name = serializers.CharField(source='uploaded_by.get_full_name', read_only=True)
+
+    class Meta:
+        model = TaskAttachment
+        fields = ('id', 'file', 'original_name', 'file_size', 'uploaded_by',
+                  'uploaded_by_name', 'created_at')
+        read_only_fields = ('id', 'original_name', 'file_size', 'uploaded_by',
+                            'uploaded_by_name', 'created_at')
+
+    def validate_file(self, value):
+        import os
+        allowed = {'.pdf', '.doc', '.docx', '.xls', '.xlsx', '.png', '.jpg',
+                   '.jpeg', '.txt', '.csv'}
+        extension = os.path.splitext(value.name)[1].lower()
+        if extension not in allowed:
+            raise serializers.ValidationError('Bu fayl formati ruxsat etilmagan.')
+        if value.size > 20 * 1024 * 1024:
+            raise serializers.ValidationError('Fayl hajmi 20 MB dan oshmasligi kerak.')
+        return value
+
+    def create(self, validated_data):
+        uploaded = validated_data['file']
+        validated_data['original_name'] = uploaded.name[:255]
+        validated_data['file_size'] = uploaded.size
+        validated_data['uploaded_by'] = self.context['request'].user
+        return super().create(validated_data)
+
+
+class DeadlineExtensionRequestSerializer(serializers.ModelSerializer):
+    requested_by_name = serializers.CharField(source='requested_by.get_full_name', read_only=True)
+    reviewed_by_name = serializers.CharField(source='reviewed_by.get_full_name', read_only=True)
+
+    class Meta:
+        model = DeadlineExtensionRequest
+        fields = ('id', 'requested_by', 'requested_by_name', 'current_due_at',
+                  'requested_due_at', 'reason', 'status', 'reviewed_by',
+                  'reviewed_by_name', 'reviewed_at', 'review_comment', 'created_at')
+        read_only_fields = ('id', 'requested_by', 'requested_by_name', 'current_due_at',
+                            'status', 'reviewed_by', 'reviewed_by_name',
+                            'reviewed_at', 'review_comment', 'created_at')
+
+    def validate(self, attrs):
+        task = self.context['task']
+        if attrs['requested_due_at'] <= task.due_at:
+            raise serializers.ValidationError({
+                'requested_due_at': 'Yangi muddat amaldagi muddatdan keyin bo‘lishi kerak.'
+            })
+        if not attrs.get('reason', '').strip():
+            raise serializers.ValidationError({'reason': 'Uzaytirish sababini yozish shart.'})
+        if task.deadline_requests.filter(status=DeadlineExtensionRequest.Status.PENDING).exists():
+            raise serializers.ValidationError('Bu topshiriq bo‘yicha ko‘rib chiqilmagan so‘rov mavjud.')
+        return attrs
+
+    def create(self, validated_data):
+        task = self.context['task']
+        return DeadlineExtensionRequest.objects.create(
+            task=task, requested_by=self.context['request'].user,
+            current_due_at=task.due_at, **validated_data
+        )
+
+
+class DeadlineReviewSerializer(serializers.Serializer):
+    decision = serializers.ChoiceField(choices=('approved', 'rejected'))
+    comment = serializers.CharField(required=False, allow_blank=True, max_length=5000)
