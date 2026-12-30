@@ -38,23 +38,27 @@ Django admin: http://127.0.0.1:8000/admin/
 
 | Method | Endpoint | Vazifasi |
 |---|---|---|
-| POST | `/api/auth/token/` | Login, access va refresh JWT olish |
-| POST | `/api/auth/token/refresh/` | Access tokenni yangilash |
-| GET/PATCH | `/api/auth/me/` | Joriy foydalanuvchi profili |
-| POST | `/api/auth/change-password/` | Foydalanuvchi o‘z parolini almashtiradi |
-| POST | `/api/users/{id}/set-password/` | Administrator foydalanuvchi parolini tiklaydi |
-| GET/POST | `/api/users/` | Foydalanuvchilar ro'yxati / yaratish (yaratish faqat admin) |
-| GET/PUT/PATCH/DELETE | `/api/users/{id}/` | Foydalanuvchini ko'rish / boshqarish (o'zgartirish faqat admin) |
-| GET | `/api/health/` | API holatini tekshirish |
-| GET/POST | `/api/tasks/` | Ko'rish / topshiriq yaratish va ijrochilarni biriktirish |
-| GET | `/api/tasks/{id}/` | Topshiriq, ijrochilar va tarixini ko'rish |
+| POST | /api/auth/token/ | Login va JWT olish |
+| POST | /api/auth/token/refresh/ | Access tokenni yangilash |
+| GET/PATCH | /api/auth/me/ | Joriy foydalanuvchi profili |
+| POST | /api/auth/change-password/ | Parolni almashtirish |
+| GET/POST | /api/users/ | Foydalanuvchilar ro‘yxati / yaratish |
+| GET/PUT/PATCH/DELETE | /api/users/{id}/ | Foydalanuvchini boshqarish |
+| POST | /api/users/{id}/set-password/ | Administrator parolni tiklaydi |
+| GET | /api/health/ | API holatini tekshirish |
+| GET/POST | /api/tasks/ | Topshiriqlar ro‘yxati / yaratish |
+| GET | /api/tasks/{id}/ | Topshiriq tafsilotlari va tarixi |
+| POST | /api/tasks/{id}/accept/ | Ijrochi topshiriqni qabul qiladi |
+| POST | /api/tasks/{id}/start/ | Ijrochi ishni boshlaydi |
+| POST | /api/tasks/{id}/progress/ | Bajarilish foizini yangilaydi |
+| POST | /api/tasks/{id}/submit/ | Tekshiruvga yuboradi |
+| POST | /api/tasks/{id}/review/ | Rahbar/yordamchi tasdiqlaydi yoki qaytaradi |
+| GET/POST | /api/tasks/{id}/attachments/ | Fayllar ro‘yxati / fayl biriktirish |
+| GET | /api/tasks/{id}/attachments/{attachment_id}/download/ | Faylni autentifikatsiya bilan yuklab olish |
+| GET/POST | /api/tasks/{id}/deadline-requests/ | Muddat so‘rovlari ro‘yxati / yangi so‘rov |
+| POST | /api/tasks/{id}/review-deadline/ | Muddat so‘rovini tasdiqlash yoki rad etish |
 
-Quyi topshiriq yaratishda `parent_task_id` yuboriladi. Yordamchi xodimning quyi topshirig‘ini tasdiqlagach, yuqori topshiriq rahbarning yakuniy tekshiruviga o‘tadi.
-| POST | `/api/tasks/{id}/accept/` | Ijrochi topshiriqni qabul qiladi |
-| POST | `/api/tasks/{id}/start/` | Ijrochi ishni boshlaydi |
-| POST | `/api/tasks/{id}/progress/` | Ijrochi bajarilish foizini yangilaydi (1–99) |
-| POST | `/api/tasks/{id}/submit/` | Ijrochi topshiriqni tekshiruvga yuboradi |
-| POST | `/api/tasks/{id}/review/` | Topshiriqni bergan rahbar/yordamchi tasdiqlaydi yoki sabab bilan qaytaradi |
+Quyi topshiriq yaratishda `parent_task_id` yuboriladi. Yordamchi xodim quyi topshiriqlarni tekshiradi; uning barcha quyi topshiriqlari tasdiqlangach, yuqori topshiriq rahbarning yakuniy tekshiruviga o‘tadi.
 
 Rahbar va rahbar yordamchisi foydalanuvchilar ro'yxatida o'zidan pastdagi bo'ysunuvchilar zanjirini ko'radi. Oddiy xodim faqat o'zini ko'radi. Administrator barcha foydalanuvchilarni boshqaradi.
 
