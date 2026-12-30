@@ -104,3 +104,8 @@ class TaskCreateSerializer(serializers.ModelSerializer):
 
 class TaskActionSerializer(serializers.Serializer):
     comment = serializers.CharField(required=False, allow_blank=True, max_length=5000)
+
+
+class TaskProgressSerializer(serializers.Serializer):
+    progress = serializers.IntegerField(min_value=1, max_value=99)
+    comment = serializers.CharField(required=False, allow_blank=True, max_length=5000)
