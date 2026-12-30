@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Task, TaskAssignee, TaskHistory
+from .models import DeadlineExtensionRequest, Task, TaskAssignee, TaskAttachment, TaskHistory
 
 
 class TaskAssigneeInline(admin.TabularInline):
@@ -22,3 +22,17 @@ class TaskAdmin(admin.ModelAdmin):
     list_filter = ('status', 'priority', 'created_at')
     search_fields = ('title', 'description', 'creator__username')
     inlines = (TaskAssigneeInline, TaskHistoryInline)
+
+
+
+@admin.register(TaskAttachment)
+class TaskAttachmentAdmin(admin.ModelAdmin):
+    list_display = ('id', 'task', 'original_name', 'uploaded_by', 'file_size', 'created_at')
+    search_fields = ('original_name', 'task__title', 'uploaded_by__username')
+
+
+@admin.register(DeadlineExtensionRequest)
+class DeadlineExtensionRequestAdmin(admin.ModelAdmin):
+    list_display = ('id', 'task', 'requested_by', 'requested_due_at', 'status', 'reviewed_by')
+    list_filter = ('status', 'created_at')
+    search_fields = ('task__title', 'requested_by__username', 'reason')
