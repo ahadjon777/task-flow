@@ -1,4 +1,4 @@
-from django.contrib.auth import authenticate, get_user_model
+from django.contrib.auth import get_user_model
 from rest_framework import serializers
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
@@ -82,4 +82,13 @@ class ChangePasswordSerializer(serializers.Serializer):
     def validate_new_password(self, value):
         from django.contrib.auth.password_validation import validate_password
         validate_password(value, self.context['request'].user)
+        return value
+
+
+class AdminSetPasswordSerializer(serializers.Serializer):
+    new_password = serializers.CharField(write_only=True, min_length=8)
+
+    def validate_new_password(self, value):
+        from django.contrib.auth.password_validation import validate_password
+        validate_password(value, self.instance)
         return value
