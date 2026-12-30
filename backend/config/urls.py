@@ -5,4 +5,5 @@ urlpatterns = [
     path('admin/', admin.site.urls),
     path('api/health/', include('apps.core.urls')),
     path('api/', include('apps.users.urls')),
+    path('api/', include('apps.tasks.urls')),
 ]
