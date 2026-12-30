@@ -29,9 +29,12 @@ services:
       DB_PORT: 5432
     ports:
       - "8000:8000"
+    volumes:
+      - taskflow_media:/app/media
     depends_on:
       db:
         condition: service_healthy
 
 volumes:
+  taskflow_media:
   taskflow_postgres_data:
