@@ -7,10 +7,10 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from .models import Task, TaskAssignee, TaskHistory
+from .models import DeadlineExtensionRequest, Task, TaskAssignee, TaskAttachment, TaskHistory
 from .permissions import CanCreateTask
 from .serializers import (TaskActionSerializer, TaskCreateSerializer, TaskProgressSerializer,
-                          TaskReadSerializer, TaskReviewSerializer)
+                          TaskReadSerializer, TaskReviewSerializer, TaskAttachmentSerializer,\n                          DeadlineExtensionRequestSerializer, DeadlineReviewSerializer)
 
 User = get_user_model()
 
@@ -188,6 +188,92 @@ class TaskViewSet(viewsets.ModelViewSet):
         task.refresh_from_db()
         task._prefetched_objects_cache = {}
         return Response(TaskReadSerializer(task, context=self.get_serializer_context()).data)
+
+
+    @action(detail=True, methods=('get', 'post'), url_path='attachments')
+    def attachments(self, request, pk=None):
+        task = self.get_object()
+        if request.method == 'GET':
+            data = TaskAttachmentSerializer(task.attachments.all(), many=True,
+                                            context=self.get_serializer_context()).data
+            return Response(data)
+        admin = request.user.is_staff or request.user.is_superuser or request.user.role == User.Role.ADMIN
+        is_assignee = task.assignees.filter(user=request.user).exists()
+        if task.creator_id != request.user.id and not is_assignee and not admin:
+            raise PermissionDenied('Bu topshiriqqa fayl biriktirish huquqingiz yo‘q.')
+        serializer = TaskAttachmentSerializer(data=request.data, context=self.get_serializer_context())
+        serializer.is_valid(raise_exception=True)
+        attachment = serializer.save(task=task)
+        TaskHistory.objects.create(
+            task=task, actor=request.user, event='attachment_added',
+            comment=attachment.original_name
+        )
+        return Response(TaskAttachmentSerializer(
+            attachment, context=self.get_serializer_context()
+        ).data, status=status.HTTP_201_CREATED)
+
+    @action(detail=True, methods=('get', 'post'), url_path='deadline-requests')
+    def deadline_requests(self, request, pk=None):
+        task = self.get_object()
+        if request.method == 'GET':
+            data = DeadlineExtensionRequestSerializer(
+                task.deadline_requests.select_related('requested_by', 'reviewed_by'),
+                many=True, context=self.get_serializer_context()
+            ).data
+            return Response(data)
+        if not task.assignees.filter(user=request.user).exists():
+            raise PermissionDenied('Muddatni uzaytirishni faqat topshiriq ijrochisi so‘rashi mumkin.')
+        serializer = DeadlineExtensionRequestSerializer(
+            data=request.data, context={**self.get_serializer_context(), 'task': task}
+        )
+        serializer.is_valid(raise_exception=True)
+        extension = serializer.save()
+        TaskHistory.objects.create(
+            task=task, actor=request.user, event='deadline_extension_requested',
+            comment=f'Yangi muddat: {extension.requested_due_at.isoformat()}. Sabab: {extension.reason}'
+        )
+        return Response(DeadlineExtensionRequestSerializer(
+            extension, context=self.get_serializer_context()
+        ).data, status=status.HTTP_201_CREATED)
+
+    @action(detail=True, methods=('post',), url_path='review-deadline')
+    def review_deadline(self, request, pk=None):
+        task = self.get_object()
+        admin = request.user.is_staff or request.user.is_superuser or request.user.role == User.Role.ADMIN
+        if task.creator_id != request.user.id and not admin:
+            raise PermissionDenied('Muddat so‘rovini faqat topshiriq beruvchi ko‘rib chiqishi mumkin.')
+        serializer = DeadlineReviewSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            extension = task.deadline_requests.get(pk=request.data.get('request_id'))
+        except (DeadlineExtensionRequest.DoesNotExist, ValueError, TypeError):
+            raise ValidationError({'request_id': 'Muddat so‘rovi topilmadi.'})
+        if extension.status != DeadlineExtensionRequest.Status.PENDING:
+            raise ValidationError({'status': 'Bu so‘rov avval ko‘rib chiqilgan.'})
+
+        decision = serializer.validated_data['decision']
+        comment = serializer.validated_data.get('comment', '')
+        if decision == 'approved':
+            if task.due_at != extension.current_due_at:
+                raise ValidationError({'status': 'Topshiriq muddati oldin o‘zgargan. So‘rovni yangilang.'})
+            task.due_at = extension.requested_due_at
+            task.save(update_fields=('due_at', 'updated_at'))
+            extension.status = DeadlineExtensionRequest.Status.APPROVED
+            event = 'deadline_extension_approved'
+        else:
+            extension.status = DeadlineExtensionRequest.Status.REJECTED
+            event = 'deadline_extension_rejected'
+        extension.reviewed_by = request.user
+        extension.reviewed_at = timezone.now()
+        extension.review_comment = comment
+        extension.save(update_fields=('status', 'reviewed_by', 'reviewed_at', 'review_comment'))
+        TaskHistory.objects.create(
+            task=task, actor=request.user, event=event,
+            comment=comment or f'Muddat so‘rovi {extension.status}.'
+        )
+        return Response(DeadlineExtensionRequestSerializer(
+            extension, context=self.get_serializer_context()
+        ).data)
 
     @action(detail=True, methods=('post',), url_path='progress')
     def update_progress(self, request, pk=None):
