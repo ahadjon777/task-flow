@@ -35,3 +35,15 @@ Tashkilot rahbari, rahbar yordamchilari va xodimlari o'rtasida topshiriqlarni el
 8. Docker orqali LAN serverga joylashtirish
 
 Har bir bosqich alohida tekshiriladi va Git commit bilan saqlanadi.
+
+## Docker orqali ishga tushirish
+
+Windows PowerShell'da repozitoriya ildizida:
+
+```powershell
+Copy-Item backend/.env.example backend/.env
+# backend/.env ichidagi DB_PASSWORD va DJANGO_SECRET_KEY qiymatlarini o'zgartiring
+docker compose up --build -d
+```
+
+API: http://localhost:8000/api/health/ . To'xtatish: `docker compose down`. Ma'lumotlar bazasi volume ichida saqlanadi; `docker compose down -v` esa bazadagi ma'lumotlarni ham o'chiradi, shuning uchun ehtiyot bo'ling.
