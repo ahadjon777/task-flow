@@ -100,9 +100,7 @@ class TaskViewSet(viewsets.ModelViewSet):
             from_status=old_status, to_status=new_status,
             comment=request.data.get('comment', '')
         )
-        return Response(TaskReadSerializer(task, context=self.get_serializer_context()).data)
-
-    @action(detail=True, methods=('post',))
+        task.refresh_from_db()\n        task._prefetched_objects_cache = {}\n        return Response(TaskReadSerializer(task, context=self.get_serializer_context()).data)\n\n    @action(detail=True, methods=('post',))
     def accept(self, request, pk=None):
         return self._change_assignment(request, self.get_object(),
                                        TaskAssignee.Status.ACCEPTED, 'task_accepted')
