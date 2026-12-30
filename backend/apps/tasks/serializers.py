@@ -197,6 +197,8 @@ class DeadlineExtensionRequestSerializer(serializers.ModelSerializer):
 
     def validate(self, attrs):
         task = self.context['task']
+        if attrs['requested_due_at'] <= timezone.now():
+            raise serializers.ValidationError({'requested_due_at': 'Yangi muddat kelajakdagi vaqt bo‘lishi kerak.'})
         if attrs['requested_due_at'] <= task.due_at:
             raise serializers.ValidationError({
                 'requested_due_at': 'Yangi muddat amaldagi muddatdan keyin bo‘lishi kerak.'
