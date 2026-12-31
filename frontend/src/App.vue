@@ -38,7 +38,8 @@ function connectNotificationSocket() {
 
   const base = new URL(api.defaults.baseURL)
   base.protocol = base.protocol === 'https:' ? 'wss:' : 'ws:'
-  base.pathname = base.pathname.replace(/\\/api\\/?$/, '').replace(/\\/$/, '') + '/ws/notifications/'
+  const apiPath = base.pathname.endsWith('/api/') ? base.pathname.slice(0, -5) : base.pathname.endsWith('/api') ? base.pathname.slice(0, -4) : base.pathname
+  base.pathname = apiPath.replace(/\/$/, '') + '/ws/notifications/'
   base.search = ''
   base.hash = ''
 
