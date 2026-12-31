@@ -54,8 +54,8 @@ jobs:
       - name: Check Django configuration
         run: python manage.py check
       - name: Create database migrations
-        run: python manage.py makemigrations users tasks
+        run: python manage.py makemigrations users tasks core
       - name: Apply migrations
         run: python manage.py migrate
       - name: Run tests
-        run: python manage.py test apps.users apps.tasks
+        run: python manage.py test apps.users apps.tasks apps.core
