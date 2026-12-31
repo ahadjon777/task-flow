@@ -3,24 +3,28 @@
 Topshiriqlarni boshqarish va ijro nazorati axborot tizimi.
 
 ## Arxitektura
-- Backend: Python, Django 6.x, Django REST Framework
+- Backend: Python, Django 6.x, Django REST Framework, Django Channels
 - Frontend: Vue 3, PrimeVue, Vite
-- Desktop: Tauri (Windows 10/11, EXE/MSI)
+- Desktop: Tauri 2 (Windows 10/11, EXE/MSI)
 - Ma'lumotlar bazasi: PostgreSQL 16
+- Real-time xabarlar: Redis + WebSocket
 - Joylashtirish: Docker orqali markaziy server, tashkilotning lokal tarmog'i (LAN)
 
 Tizimning kundalik ishlashi uchun internet talab qilinmaydi. Desktop mijozlar tashkilotning ichki tarmog'i orqali markaziy serverga ulanadi.
 
 ## Amalga oshirilgan qismlar
-- Django backend, PostgreSQL va Docker konfiguratsiyasi.
+- Django backend, PostgreSQL, Redis va Docker konfiguratsiyasi.
 - JWT autentifikatsiya, foydalanuvchilar va tashkiliy ierarxiya.
 - Topshiriqlar, individual ijro holatlari, quyi topshiriqlar va tarix.
 - Fayl biriktirish/yuklab olish hamda muddatni uzaytirish so'rovlari.
+- Hisobotlar va foydalanuvchiga tegishli bildirishnomalar.
+- Bildirishnomalarni WebSocket orqali real vaqt rejimida yetkazish; ulanish uzilganda REST orqali 60 soniyalik zaxira yangilash.
 - Vue 3 + PrimeVue frontend: kirish, topshiriqlar paneli, topshiriq tafsiloti, ijro va tekshiruv amallari.
+- Tauri 2 Windows desktop ilovasi va installer build workflow.
 
 ## Ishga tushirish
 
-### 1. Backend va ma'lumotlar bazasi
+### 1. Backend, PostgreSQL va Redis
 Windows PowerShell'da loyiha ildizida:
 
 ```powershell
@@ -31,6 +35,10 @@ docker compose logs -f backend
 ```
 
 API holati: http://localhost:8000/api/health/
+
+WebSocket manzili: ws://localhost:8000/ws/notifications/
+
+WebSocket ulanishi JWT access token bilan tasdiqlanadi. Token URL query parametrida emas, WebSocket subprotocol orqali uzatiladi.
 
 ### 2. Frontend
 Yangi PowerShell oynasida:
@@ -44,16 +52,14 @@ npm run dev
 
 Brauzer: http://localhost:5173/
 
-Frontend .env faylidagi `VITE_API_BASE_URL` orqali backend manzilini oladi. Desktop klient yig'ilmasida bu manzil tashkilot serverining LAN IP manziliga o'zgartiriladi.
+Frontend .env faylidagi `VITE_API_BASE_URL` orqali backend manzilini oladi. Desktop klientda markaziy serverning LAN manzili sozlanadi.
 
 ## Windows desktop (Tauri)
 
-Desktop dasturini ishlab chiqish va Windows installer yig‘ish bo‘yicha talablar hamda buyruqlar: [frontend/src-tauri/README.md](frontend/src-tauri/README.md).
-
-Login oynasida markaziy serverning LAN manzili kiritiladi. Masalan: `http://192.168.1.10:8000/api`.
+Desktop dasturini ishlab chiqish va Windows installer yig'ish bo'yicha ko'rsatmalar: [frontend/src-tauri/README.md](frontend/src-tauri/README.md).
 
 ## Test
-GitHub Actions backend tekshiruvlari va frontend build jarayonlarini alohida bajaradi.
+GitHub Actions backend testlari, frontend build va Windows desktop build jarayonlarini alohida bajaradi.
 
 ## Muhim
-Hozirgi frontend — brauzerda ishlaydigan Vue ilovasi. Windows uchun tayyor EXE hali yig'ilmagan; keyingi bosqichda Tauri wrapper va Windows build qo'shiladi.
+Loyiha ishlab chiqish va tekshirish bosqichida. Ishlab chiqarish muhitiga o'tkazishdan oldin LAN ichida bir nechta kompyuter bilan integratsion sinov, xavfsizlik auditi, zaxira nusxa olish va tiklash sinovlari o'tkazilishi kerak.
