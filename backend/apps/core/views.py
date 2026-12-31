@@ -5,8 +5,12 @@ from django.utils import timezone
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from rest_framework import status
+from rest_framework.exceptions import NotFound
 
 from apps.tasks.models import Task, TaskAssignee
+from .models import Notification
+from .serializers import NotificationSerializer
 
 
 User = get_user_model()
@@ -32,6 +36,42 @@ def visible_user_ids(user):
         visible.update(children)
         frontier = children
     return visible
+
+
+class NotificationListView(APIView):
+    permission_classes = (IsAuthenticated,)
+
+    def get(self, request):
+        items = Notification.objects.filter(recipient=request.user).select_related('task')[:100]
+        unread_count = Notification.objects.filter(
+            recipient=request.user, read_at__isnull=True
+        ).count()
+        return Response({
+            'unread_count': unread_count,
+            'results': NotificationSerializer(items, many=True).data,
+        })
+
+
+class NotificationReadView(APIView):
+    permission_classes = (IsAuthenticated,)
+
+    def post(self, request, pk):
+        updated = Notification.objects.filter(
+            pk=pk, recipient=request.user, read_at__isnull=True
+        ).update(read_at=timezone.now())
+        if not updated and not Notification.objects.filter(pk=pk, recipient=request.user).exists():
+            raise NotFound('Bildirishnoma topilmadi.')
+        return Response({'status': 'read'})
+
+
+class NotificationReadAllView(APIView):
+    permission_classes = (IsAuthenticated,)
+
+    def post(self, request):
+        updated = Notification.objects.filter(
+            recipient=request.user, read_at__isnull=True
+        ).update(read_at=timezone.now())
+        return Response({'status': 'ok', 'updated': updated})
 
 
 class ReportSummaryView(APIView):
