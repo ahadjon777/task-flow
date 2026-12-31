@@ -9,6 +9,8 @@ const router = useRouter()
 const auth = useAuthStore()
 const unreadCount = ref(0)
 let refreshTimer
+let reconnectTimer
+let notificationSocket
 
 async function loadUnreadCount() {
   if (!auth.isAuthenticated) { unreadCount.value = 0; return }
@@ -17,17 +19,73 @@ async function loadUnreadCount() {
     unreadCount.value = data.unread_count
   } catch { /* Keep navigation usable if the API is temporarily unavailable. */ }
 }
+
+function disconnectNotificationSocket() {
+  if (reconnectTimer) window.clearTimeout(reconnectTimer)
+  reconnectTimer = undefined
+  if (notificationSocket) {
+    notificationSocket.onclose = null
+    notificationSocket.close()
+    notificationSocket = undefined
+  }
+}
+
+function connectNotificationSocket() {
+  disconnectNotificationSocket()
+  if (!auth.isAuthenticated) return
+  const token = localStorage.getItem('taskflow_access')
+  if (!token) return
+
+  const base = new URL(api.defaults.baseURL)
+  base.protocol = base.protocol === 'https:' ? 'wss:' : 'ws:'
+  base.pathname = base.pathname.replace(/\\/api\\/?$/, '').replace(/\\/$/, '') + '/ws/notifications/'
+  base.search = ''
+  base.hash = ''
+
+  try {
+    notificationSocket = new WebSocket(base.toString(), ['taskflow', token])
+    notificationSocket.onmessage = (event) => {
+      try {
+        const notification = JSON.parse(event.data)
+        if (notification.id) {
+          unreadCount.value += 1
+          if (route.path === '/notifications') loadUnreadCount()
+        }
+      } catch { /* Ignore malformed socket payloads. */ }
+    }
+    notificationSocket.onclose = () => {
+      if (auth.isAuthenticated) reconnectTimer = window.setTimeout(connectNotificationSocket, 5000)
+    }
+    notificationSocket.onerror = () => notificationSocket?.close()
+  } catch {
+    reconnectTimer = window.setTimeout(connectNotificationSocket, 5000)
+  }
+}
+
 function logout() {
+  disconnectNotificationSocket()
   auth.logout()
   unreadCount.value = 0
   router.push('/login')
 }
-watch(() => auth.isAuthenticated, loadUnreadCount)
+watch(() => auth.isAuthenticated, (authenticated) => {
+  if (authenticated) {
+    loadUnreadCount()
+    connectNotificationSocket()
+  } else {
+    disconnectNotificationSocket()
+    unreadCount.value = 0
+  }
+})
 onMounted(() => {
   loadUnreadCount()
+  connectNotificationSocket()
   refreshTimer = window.setInterval(loadUnreadCount, 60000)
 })
-onUnmounted(() => window.clearInterval(refreshTimer))
+onUnmounted(() => {
+  window.clearInterval(refreshTimer)
+  disconnectNotificationSocket()
+})
 watch(() => route.path, () => loadUnreadCount())
 </script>
 
