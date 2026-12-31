@@ -4,6 +4,7 @@ import LoginView from '../views/LoginView.vue'
 import TasksView from '../views/TasksView.vue'
 import TaskDetailView from '../views/TaskDetailView.vue'
 import ReportsView from '../views/ReportsView.vue'
+import NotificationsView from '../views/NotificationsView.vue'
 
 const router = createRouter({
   history: createWebHashHistory(),
@@ -11,6 +12,7 @@ const router = createRouter({
     { path: '/login', component: LoginView, meta: { guest: true } },
     { path: '/', component: TasksView, meta: { requiresAuth: true } },
     { path: '/reports', component: ReportsView, meta: { requiresAuth: true } },
+    { path: '/notifications', component: NotificationsView, meta: { requiresAuth: true } },
     { path: '/tasks/:id', component: TaskDetailView, meta: { requiresAuth: true } },
     { path: '/:pathMatch(.*)*', redirect: '/' },
   ],
