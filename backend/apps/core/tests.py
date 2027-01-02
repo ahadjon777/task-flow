@@ -85,3 +85,58 @@ class NotificationApiTests(APITestCase):
         other.refresh_from_db()
         self.assertIsNotNone(own.read_at)
         self.assertIsNone(other.read_at)
+
+from asgiref.sync import async_to_sync
+from channels.testing import WebsocketCommunicator
+from django.test import TransactionTestCase
+from rest_framework_simplejwt.tokens import RefreshToken
+
+from config.asgi import application
+
+
+class NotificationWebSocketTests(TransactionTestCase):
+    reset_sequences = True
+
+    def setUp(self):
+        self.worker = User.objects.create_user(
+            username='ws-worker', password='StrongPass123!', role=User.Role.EMPLOYEE
+        )
+        self.other = User.objects.create_user(
+            username='ws-other', password='StrongPass123!', role=User.Role.EMPLOYEE
+        )
+
+    def test_authenticated_user_receives_only_own_notification_stream(self):
+        token = str(RefreshToken.for_user(self.worker).access_token)
+
+        async def scenario():
+            communicator = WebsocketCommunicator(
+                application,
+                '/ws/notifications/',
+                subprotocols=['taskflow', token],
+                headers=[(b'host', b'localhost')],
+            )
+            connected, protocol = await communicator.connect()
+            self.assertTrue(connected)
+            self.assertEqual(protocol, 'taskflow')
+            return communicator
+
+        communicator = async_to_sync(scenario)()
+        try:
+            notification = Notification.objects.create(
+                recipient=self.worker, event='task_created',
+                title='Yangi topshiriq', message='Sizga yangi topshiriq biriktirildi.'
+            )
+            received = async_to_sync(communicator.receive_json_from)()
+            self.assertEqual(received['id'], notification.id)
+            self.assertEqual(received['title'], notification.title)
+
+            Notification.objects.create(
+                recipient=self.other, event='task_created',
+                title='Boshqa foydalanuvchi', message='Bu xabar boshqa foydalanuvchiga tegishli.'
+            )
+            async_to_sync(communicator.send_json_to)({'type': 'ping'})
+            # The consumer does not echo client messages or expose another user's events.
+            with self.assertRaises(TimeoutError):
+                async_to_sync(communicator.receive_nothing)()
+        finally:
+            async_to_sync(communicator.disconnect)()
