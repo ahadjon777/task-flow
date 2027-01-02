@@ -106,9 +106,10 @@ class NotificationWebSocketTests(TransactionTestCase):
         )
 
     def test_authenticated_user_receives_only_own_notification_stream(self):
-        token = str(RefreshToken.for_user(self.worker).access_token)
+        worker_token = str(RefreshToken.for_user(self.worker).access_token)
+        other_token = str(RefreshToken.for_user(self.other).access_token)
 
-        async def scenario():
+        async def connect(token):
             communicator = WebsocketCommunicator(
                 application,
                 '/ws/notifications/',
@@ -120,23 +121,17 @@ class NotificationWebSocketTests(TransactionTestCase):
             self.assertEqual(protocol, 'taskflow')
             return communicator
 
-        communicator = async_to_sync(scenario)()
+        worker_socket = async_to_sync(connect)(worker_token)
+        other_socket = async_to_sync(connect)(other_token)
         try:
             notification = Notification.objects.create(
                 recipient=self.worker, event='task_created',
                 title='Yangi topshiriq', message='Sizga yangi topshiriq biriktirildi.'
             )
-            received = async_to_sync(communicator.receive_json_from)()
+            received = async_to_sync(worker_socket.receive_json_from)()
             self.assertEqual(received['id'], notification.id)
             self.assertEqual(received['title'], notification.title)
-
-            Notification.objects.create(
-                recipient=self.other, event='task_created',
-                title='Boshqa foydalanuvchi', message='Bu xabar boshqa foydalanuvchiga tegishli.'
-            )
-            async_to_sync(communicator.send_json_to)({'type': 'ping'})
-            # The consumer does not echo client messages or expose another user's events.
-            with self.assertRaises(TimeoutError):
-                async_to_sync(communicator.receive_nothing)()
+            self.assertTrue(async_to_sync(other_socket.receive_nothing)())
         finally:
-            async_to_sync(communicator.disconnect)()
+            async_to_sync(worker_socket.disconnect)()
+            async_to_sync(other_socket.disconnect)()
